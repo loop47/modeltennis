@@ -133,12 +133,23 @@ class TennisScoreboard:
         if self.tie_break:
             cv2.putText(frame, f"Tie-break: Player 1: {self.tie_break_score[1]} - Player 2: {self.tie_break_score[2]}", (10, 150), font, font_scale, color, thickness)
     
+    def bounces_check(self, bounces_frame_list, shot_frame_list, shot_frame_property, margin):
+        print('Enter bounces_check')
+        logger.debug('Enter bounces_check')
+        logger.debug(f'bounces_frame_list, {bounces_frame_list}')
+        logger.debug(f'shot_frame_list, {shot_frame_list}')
+        logger.debug(f'shot_frame_property, {shot_frame_property}')
+
+        for i in range(len(shot_frame_property) - 1, -1, -1):
+            if shot_frame_property[i] == 0:  ##查找最后一个为0的索引，倾向于非击打（在地面上的弹跳）
+                if len(bounces_frame_list)==0 or (shot_frame_list[i] - bounces_frame_list[-1] > margin):
+                    return i
+        return -1
+
     def determine_score(self, singles, bounces_frame_list, zone_id_list_list, shot_frame_list, shot_frame_property):
         logger.debug('//////in determine_score//////')
         logger.debug(f'bounces_frame_list: {bounces_frame_list}')
         logger.debug(f'zone_id_list_list: {zone_id_list_list}')
-        logger.debug(f'shot_frame_list: {shot_frame_list}')
-        logger.debug(f'shot_frame_property: {shot_frame_property}')
 
         # 初始化变量
         previous_id = None # 4-上半场，5-下半场
