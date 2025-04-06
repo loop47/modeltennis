@@ -1,7 +1,11 @@
+# -*- coding: utf-8 -*-
 import cv2
+import logging
 import numpy as np
 import matplotlib.pyplot as plt
 
+# 获取与主模块相同的日志记录器
+logger = logging.getLogger(__name__)
 
 class CourtReference:
     """
@@ -158,20 +162,18 @@ class CourtReference:
         """
         Check if a point is in any of the zones defined in court_conf
         """
+        logger.debug(f'zoneid_corres_to_point - point: {point}')
+
         zone_id_list = []
         for zone_id, zone_points in self.court_boundaries.items():
             # Convert the list of points to a NumPy array
             polygon = np.array(zone_points, dtype=np.int32)
             # Use cv2.pointPolygonTest to check if the point is inside the polygon
-            print('point: ', point)
-            print('polygon: ', polygon)
             result = cv2.pointPolygonTest(polygon, point, False)
-            print('result: ', result)
             if result >= 0:  # Point is inside or on the boundary of the polygon
-                print(f"Point {point} is in zone {zone_id}")
                 zone_id_list.append(zone_id)
-                # return zone_id
-        print('zone_id_list: ', zone_id_list)
+
+        logger.debug(f'zone_id_list: {zone_id_list}')
         return zone_id_list
 
 if __name__ == '__main__':

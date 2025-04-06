@@ -115,19 +115,27 @@ class BounceDetector:
         df_ball_track['ball_hit'] = 0
         print('df_ball_track: \n', df_ball_track)
 
+        ### 滑动平均
         df_ball_track['y_rolling_mean'] = df_ball_track['y'].rolling(window=5, min_periods=1,center=False).mean()
         df_ball_track['delta_y'] = df_ball_track['y_rolling_mean'].diff()
-
         df_ball_track['x_rolling_mean'] = df_ball_track['x'].rolling(window=5, min_periods=1,center=False).mean()
         df_ball_track['delta_x'] = df_ball_track['x_rolling_mean'].diff()
+        # 非滑动平均
+        df_ball_track['delta_y'] = df_ball_track['y'].diff()
+        df_ball_track['delta_x'] = df_ball_track['y'].diff()
+
+
         df_ball_track['delta_l'] = df_ball_track['delta_x'] * df_ball_track['delta_x'] + df_ball_track['delta_y'] * df_ball_track['delta_y']
 
         # minimum_change_frames_for_hit = 25
+        # 如下所示比较，当出现0值时一下子会报出3个
         for i in range(1, len(df_ball_track) - 1):
             negative_position_change = (df_ball_track['delta_y'].iloc[i] >= 0 > df_ball_track['delta_y'].iloc[i + 1]) or \
                                         (df_ball_track['delta_y'].iloc[i] > 0 >= df_ball_track['delta_y'].iloc[i + 1])
+            
             positive_position_change = (df_ball_track['delta_y'].iloc[i] <= 0 < df_ball_track['delta_y'].iloc[i + 1]) or \
                                         (df_ball_track['delta_y'].iloc[i] < 0 <= df_ball_track['delta_y'].iloc[i + 1])
+            
             negative_position_change_x = (df_ball_track['delta_x'].iloc[i] >= 0 > df_ball_track['delta_x'].iloc[i + 1]) or \
                                         (df_ball_track['delta_x'].iloc[i] > 0 >= df_ball_track['delta_x'].iloc[i + 1])
             positive_position_change_x = (df_ball_track['delta_x'].iloc[i] <= 0 < df_ball_track['delta_x'].iloc[i + 1]) or \

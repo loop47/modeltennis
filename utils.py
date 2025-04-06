@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 import cv2
+import logging
 import numpy as np
+
+# 获取与主模块相同的日志记录器
+logger = logging.getLogger(__name__)
 
 def draw(frame, court_img, minimap_bounces_point_list, ball_track, homography_matrice, kps_court, person_top, person_bottom,
          draw_trace=False, trace=7):
@@ -45,7 +49,7 @@ def draw(frame, court_img, minimap_bounces_point_list, ball_track, homography_ma
                                 radius=0, color=(0, 0, 255), thickness=10)
     height, width, _ = img_res.shape
     # # draw last bounce in minimap
-    print('minimap_bounces_point_list: ', minimap_bounces_point_list)
+    logger.debug(f'minimap_bounces_point_list: {minimap_bounces_point_list}')
     if len(minimap_bounces_point_list) > 0:
         minimap = cv2.circle(minimap, (int(minimap_bounces_point_list[-1][0]), int(minimap_bounces_point_list[-1][1])),
                                         radius=0, color=(0, 255, 255), thickness=50)
@@ -71,7 +75,7 @@ def draw(frame, court_img, minimap_bounces_point_list, ball_track, homography_ma
 def cal_minimap_bounces_point(ball_track, homography_matrice):
     minimap_bounces_point = None
     inv_mat = homography_matrice
-    if  inv_mat is not None:
+    if  inv_mat is not None and ball_track != [None, None]:
         ball_point = ball_track
         ball_point = np.array(ball_point, dtype=np.float32).reshape(1, 1, 2)
         ball_point = cv2.perspectiveTransform(ball_point, inv_mat)

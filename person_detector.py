@@ -1,11 +1,16 @@
-import torchvision
-import cv2
-import torch
+# -*- coding: utf-8 -*-
 from court_reference import CourtReference
-from scipy import signal
+import cv2
+import logging
 import numpy as np
+from scipy import signal
 from scipy.spatial import distance
+import torch
+import torchvision
 from tqdm import tqdm
+
+# 获取与主模块相同的日志记录器
+logger = logging.getLogger(__name__)
 
 class PersonDetector():
     def __init__(self, dtype=torch.FloatTensor):
@@ -84,40 +89,43 @@ class PersonDetector():
             person_top, person_bottom = [], []
         return person_top, person_bottom    
 
-    def shot_property(self, person_top, person_bottom, shot_x, shot_y):
-        if person_bottom == [None] and person_top == [None]: #都为空，大概率球为插补得到的，此分还未开始
+    def shot_property(self, persons_top, persons_bottom, shot_x, shot_y):
+        
+        logger.debug(f'shot_x: {shot_x}, shot_y: {shot_y}')
+        # logger.debug(f'persons_top: {persons_top}')
+        # logger.debug(f'persons_bottom: {persons_bottom}')
+
+        top_shot, bottom_shot = 0,0
+
+        for i_top in range(len(persons_top) - 1, -1, -1):
+            if persons_top[i_top] != [None]:
+                for x in persons_top[i_top]: # x0为长度为4的list，x1,y1,x2,y2 0,1,2,3
+                    print('persons_top: ', x)
+                    human_width_half = (x[0][2] - x[0][0]) // 2 # 肩宽
+                    # 检查点是否在外扩矩形内部
+                    if (x[0][0] - human_width_half) <= shot_x <= (x[0][2] + human_width_half) and \
+                        (x[0][1] - human_width_half) <= shot_y <= (x[0][3] + human_width_half//2):  # 上半场运动员是可能在身前击球的，这里对y有个操作
+                        top_shot = 1  
+                break #只检测最近一个不为None的人体位置
+        for i_bottom in range(len(persons_bottom) - 1, -1, -1):
+            if persons_bottom[i_bottom] != [None]:
+                for x in persons_bottom[i_bottom]:  # x0为长度为4的list，x1,y1,x2,y2 0,1,2,3
+                    human_width_half = (x[0][2] - x[0][0]) // 2 # 肩宽
+                    print('persons_bottom: ', x)
+                    # 检查点是否在外扩矩形内部
+                    print('x-thres: ', (x[0][0] - human_width_half), (x[1][0] + human_width_half))
+                    print('y-thres: ', (x[0][1] - human_width_half), (x[1][1] + human_width_half//2))
+                    if (x[0][0] - human_width_half) <= shot_x <= (x[0][2] + human_width_half) and \
+                        (x[0][1] - human_width_half) <= shot_y <= (x[0][3] + human_width_half//2):  # 上半场运动员是可能在身前击球的，这里对y有个操作
+                        bottom_shot = 1  
+                break #只检测最近一个不为None的人体位置
+
+        logger.debug(f'top_shot: {top_shot}, bottom_shot: {bottom_shot}')  
+        if top_shot == 1 and bottom_shot == 0:
+            return 1 #上击球
+        elif top_shot == 0 and bottom_shot == 1:
+            return 2 # 下击球
+        elif top_shot == 0 and bottom_shot == 0:
+            return 0 # 弹跳
+        else: # top_shot == 1 and bottom_shot == 1
             return 3
-        print('**'*20)
-        print('person_top: ', person_top)
-        print('person_bottom: ', person_bottom)
-        print('shot_x, shot_y: ', shot_x, shot_y)
-        
-        dists_top, dists_bottom = [], []
-        if person_top != [None]:
-            dists_top = [distance.euclidean(x[1], (shot_x, shot_y)) for x in person_top]
-        if person_bottom != [None]:
-            dists_bottom = [distance.euclidean(x[1], (shot_x, shot_y)) for x in person_bottom]
-        print('dists_top: ', dists_top)
-        print('dists_bottom: ', dists_bottom)
-        ind_top = dists_top.index(min(dists_top))
-        ind_bottom = dists_bottom.index(min(dists_bottom))
-        
-        dist_top = dists_top[ind_top]
-        dist_bottom = dists_bottom[ind_bottom]
-        print('ind_top: ', ind_top)
-        print('ind_bottom: ', ind_bottom)
-
-        if dist_top <= dist_bottom:
-            print('person_top[ind_top]: ', person_top[ind_top])
-            print('person_top[ind_top][0]: ', person_top[ind_top][0])
-            print('person_top[ind_top][0][2]: ', person_top[ind_top][0][2])
-
-            if dist_top < person_top[ind_top][0][2] - person_top[ind_top][0][0]: #小于肩宽，认为是击球动作
-                return 1 #上击球
-            else:
-                return 0 # 弹跳
-        else:
-            if dist_bottom < person_bottom[ind_bottom][0][2] - person_bottom[ind_bottom][0][0]: #小于肩宽，认为是击球动作
-                return 2 #下击球
-            else:
-                return 0 # 弹跳

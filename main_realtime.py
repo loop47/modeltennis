@@ -37,8 +37,8 @@ if __name__ == '__main__':
     parser.add_argument('--path_ball_track_model', default = './models/TrackNet_model_best.pt', type=str, help='path to pretrained model for ball detection')
     parser.add_argument('--path_court_model', default = './models/model_tennis_court_det.pt',type=str, help='path to pretrained model for court detection')
     parser.add_argument('--path_bounce_model',default = './models/ctb_regr_bounce.cbm', type=str, help='path to pretrained model for bounce detection')
-    parser.add_argument('--path_input_video', default= './DjokovicVSKorda_Miami2025_720p_19_35.mp4', type=str, help='path to input video')
-    parser.add_argument('--path_output_video', default= './DjokovicVSKorda_Miami2025_720p_19_35_res.mp4', type=str, help='path to output video')
+    parser.add_argument('--path_input_video', default= './DjokovicVSKorda_Miami2025_720p.mp4', type=str, help='path to input video')
+    parser.add_argument('--path_output_video', default= './DjokovicVSKorda_Miami2025_720p_res.mp4', type=str, help='path to output video')
     args = parser.parse_args()
    
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
@@ -85,6 +85,8 @@ if __name__ == '__main__':
                 logger.info('[ball detection]')
                 match_const.ball_pred = ball_detector.infer_model(match_const.cal_frames, match_const.ball_pred) # ball_detector需要三帧图片完成推理
                 match_const.round_ball_track.append(match_const.ball_pred)
+                logger.debug(f'match_const.round_ball_track-len: {len(match_const.round_ball_track)}')
+                logger.debug(f'match_const.round_ball_track: {match_const.round_ball_track}')
                 if match_const.time_statis:
                     s2 = time.perf_counter()
                 # court detection
@@ -107,7 +109,7 @@ if __name__ == '__main__':
                     match_const.round_persons_top.append([None])  # 把行人检测放在了后面，因此这里需要加上行人
                     match_const.round_persons_bottom.append([None])
                     # 1. 由击球进入结束状态，1在无效帧后，2 视频结束，此处检测无效帧后是否回合结束
-                    if match_const.round_status == 1 and sum(match_const.round_frames_check_res[-match_const.three_second_frame:]) < match_const.invalid_frame_thre:
+                    if match_const.round_status == 1 and sum(match_const.round_frames_check_res[-match_const.two_second_frame:]) < match_const.invalid_frame_thre:
                         match_const.round_status = 0
                         match_const.round_cnt += 1  # 由1变为0，表示有1分累计，回合数+1
                         ####进入计分判断
@@ -121,12 +123,16 @@ if __name__ == '__main__':
                                                               match_const.round_shot_frame_property,
                                                               match_const.min_shot_frame_margin)
                         if tmp_check >= 0:
-                            minimap_bounces_point = cal_minimap_bounces_point(match_const.round_ball_track[tmp_check], 
-                                                                              match_const.round_homography_matrices[tmp_check])
-                            zone_id_list = court_ref.zoneid_corres_to_point(minimap_bounces_point)
-                            logger.debug(f'zone_id: {zone_id_list}')
-                            match_const.bounces_frame_list.append(match_const.round_shot_frame_list[tmp_check])
-                            match_const.zone_id_list_list.append(zone_id_list)
+                            if match_const.round_ball_track[tmp_check] == [None, None] or\
+                               match_const.round_homography_matrices[tmp_check] is None: #找不到映射点，此点为差值得到，不新增
+                                pass
+                            else:
+                                minimap_bounces_point = cal_minimap_bounces_point(match_const.round_ball_track[tmp_check], 
+                                                                                match_const.round_homography_matrices[tmp_check])
+                                zone_id_list = court_ref.zoneid_corres_to_point(minimap_bounces_point)
+                                logger.debug(f'zone_id: {zone_id_list}')
+                                match_const.bounces_frame_list.append(match_const.round_shot_frame_list[tmp_check])
+                                match_const.zone_id_list_list.append(zone_id_list)
 
                         socre_board.determine_score(match_const.singles, 
                                                     match_const.bounces_frame_list, 
@@ -155,102 +161,158 @@ if __name__ == '__main__':
                 # Get Ball Hit Frames
                 # bounces, ball_shot_idx_in_round, ball_track = bounce_detector.predict_and_hit(ball_track) 
                 ball_shot_idx_in_round, shot_x, shot_y = bounce_detector.get_ball_hit_frames(cal_ball_track)
+                
+                logger.debug(f'ball_shot_idx_in_round: {ball_shot_idx_in_round}, shot_x: {shot_x}, shot_y: {shot_y}')
+                logger.debug(f'round_status: {match_const.round_status}, bounces: {bounces}')
 
                 if match_const.round_status == 1 and len(bounces) > 0 : # 进入回合，检测到弹跳
+                    logger.info('--------in bounces check--------')                   
+
                     sorted_bounces = sorted(bounces)
                     middle_index = len(sorted_bounces) // 2
                     middle_element = sorted_bounces[middle_index]
                     # 轨迹列表的个数：match_const.round_ball_track_cal_cnt 中的第 middle_element 个
                     # 为其他序列的倒数：middle_element-match_const.round_ball_track_cal_cnt
                     ########### 下面是个负数 ############
-                    # round_seq_cnt = middle_element-match_const.round_ball_track_cal_cnt 
-                    round_seq_cnt = middle_element - cal_ball_track_len #实际长度
-                    current_frame = match_const.all_frames_count + round_seq_cnt
-                    bounces_point = match_const.round_ball_track[round_seq_cnt]
+                    # round_bounce_cnt = middle_element-match_const.round_ball_track_cal_cnt 
+                    round_bounce_cnt = middle_element - cal_ball_track_len #实际长度
+                    whole_bounce_cnt = match_const.all_frames_count + round_bounce_cnt
+                    bounces_point = match_const.round_ball_track[round_bounce_cnt]
                     
-                    print('bounces: ', bounces)
-                    print('middle_element: ', middle_element)                   
-                    print('cal_ball_track_len: ', cal_ball_track_len)
-                    print('round_seq_cnt: ', round_seq_cnt)
-                    print('bounces_point: ', bounces_point)
-                    print('round_homography_matrices: ', match_const.round_homography_matrices)
+                    logger.debug(f'middle_element: {middle_element}')                   
+                    logger.debug(f'cal_ball_track_len: {cal_ball_track_len}')
+                    logger.debug(f'round_bounce_cnt: {round_bounce_cnt}')
+                    logger.debug(f'whole_bounce_cnt: {whole_bounce_cnt}')
+                    logger.debug(f'bounces_point: {bounces_point}')
 
-                    minimap_bounces_point = cal_minimap_bounces_point(bounces_point, 
-                                                                      match_const.round_homography_matrices[round_seq_cnt]
-                                                                      ) 
-                    if minimap_bounces_point == None: #找不到映射点，此点为差值得到，不新增
+                    logger.debug(f'match_const.round_homography_matrices-len: {len(match_const.round_homography_matrices)}')
+                    logger.debug(f'match_const.round_kp_points_list-len: {len(match_const.round_kp_points_list)}')
+                    logger.debug(f'match_const.round_kp_points_list-round_bounce_cnt: {match_const.round_kp_points_list[round_bounce_cnt]}')
+
+
+
+                    if bounces_point == [None, None] or match_const.round_homography_matrices[round_bounce_cnt] is None: #找不到映射点，此点为差值得到，不新增
                         pass
                     else:
+                        minimap_bounces_point = cal_minimap_bounces_point(bounces_point, 
+                                                                        match_const.round_homography_matrices[round_bounce_cnt]
+                                                                        ) 
+                        logger.debug(f'minimap_bounces_point: {minimap_bounces_point}')
                         zone_id_list = court_ref.zoneid_corres_to_point(minimap_bounces_point)
-                        logger.info(f'Current bounces point')
+                        logger.info(f'Current bounces point: {minimap_bounces_point}')
                         logger.info(f'zone_id_list: {zone_id_list}')
                         
                         logger.info(f'round_bounces_point_list: {match_const.round_bounces_point_list}')
                         logger.info(f'bounces_frame_list: {match_const.bounces_frame_list}')
                         logger.info(f'zone_id_list_list: {match_const.zone_id_list_list}')
                         #如果存在接近的，以当前帧检测到的为准，将接近帧数据进行删除
-                        if len(match_const.bounces_frame_list) > 0 and \
-                           (current_frame - match_const.bounces_frame_list[-1]) < match_const.min_bounce_frame_margin:
-                            
-                            logger.warning(f'POP last bounces point')
-                            ############不能打印.pop()，这样将会导致误操作###########
-                            # logger.warning(f'round_bounces_point-pop: {match_const.round_bounces_point_list.pop()}')
-                            logger.warning(f'round_bounces_point-pop: {match_const.round_bounces_point_list[-1]}')
-                            logger.warning(f'bounces_frame_list-pop: {match_const.bounces_frame_list[-1]}')
-                            logger.warning(f'zone_id_list_list-pop: {match_const.zone_id_list_list[-1]}')
+                        if len(match_const.bounces_frame_list) > 0:
+                            if (whole_bounce_cnt - match_const.bounces_frame_list[-1]) == 0:  #检测到的为同一帧
+                                pass
+                            elif (whole_bounce_cnt - match_const.bounces_frame_list[-1]) < match_const.min_bounce_frame_margin: #已新检测到为准
+                                logger.warning(f'POP last bounces point')
+                                ############不能打印.pop()，这样将会导致误操作###########
+                                # logger.warning(f'round_bounces_point-pop: {match_const.round_bounces_point_list.pop()}')
+                                logger.warning(f'round_bounces_point-pop: {match_const.round_bounces_point_list[-1]}')
+                                logger.warning(f'bounces_frame_list-pop: {match_const.bounces_frame_list[-1]}')
+                                logger.warning(f'zone_id_list_list-pop: {match_const.zone_id_list_list[-1]}')
+                                
+                                match_const.round_bounces_point_list.pop()
+                                match_const.bounces_frame_list.pop()
+                                match_const.zone_id_list_list.pop()
+                                match_const.minimap_bounces_point_list.pop()
 
-                            match_const.round_bounces_point_list.pop()
-                            match_const.bounces_frame_list.pop()
-                            match_const.zone_id_list_list.pop()
-                            match_const.minimap_bounces_point_list.pop()
+                                match_const.minimap_bounces_point_list.append(minimap_bounces_point)
+                                match_const.round_bounces_point_list.append(bounces_point)
+                                match_const.bounces_frame_list.append(whole_bounce_cnt)
+                                match_const.zone_id_list_list.append(zone_id_list)
 
-                        match_const.minimap_bounces_point_list.append(minimap_bounces_point)
-                        match_const.round_bounces_point_list.append(bounces_point)
-                        match_const.bounces_frame_list.append(current_frame)
-                        match_const.zone_id_list_list.append(zone_id_list)
+                            elif (whole_bounce_cnt - match_const.bounces_frame_list[-1]) >= match_const.min_bounce_frame_margin: #大于阈值，新增
+                                
+                                match_const.minimap_bounces_point_list.append(minimap_bounces_point)
+                                match_const.round_bounces_point_list.append(bounces_point)
+                                match_const.bounces_frame_list.append(whole_bounce_cnt)
+                                match_const.zone_id_list_list.append(zone_id_list)
+                            else:
+                                logger.error('(whole_bounce_cnt - match_const.bounces_frame_list[-1]) < match_const.min_bounce_frame_margin')
 
-                s4 = time.perf_counter()
-                logger.debug(f'bounces: {bounces}')
-                logger.debug(f'round_bounces_point: {match_const.round_bounces_point_list}')
+                        else:
+                            match_const.minimap_bounces_point_list.append(minimap_bounces_point)
+                            match_const.round_bounces_point_list.append(bounces_point)
+                            match_const.bounces_frame_list.append(whole_bounce_cnt)
+                            match_const.zone_id_list_list.append(zone_id_list)
+                    logger.debug('After minimap_bounces_point check')
+
+                logger.debug(f'round_bounces_point_list: {match_const.round_bounces_point_list}')
                 logger.debug(f'bounces_frame_list: {match_const.bounces_frame_list}')
                 logger.debug(f'zone_id_list_list: {match_const.zone_id_list_list}')
-
+                
+                s4 = time.perf_counter()
                 logger.info(f'person detection')
                 person_top, person_bottom = person_detector.track_players(match_const.cal_frames[-1], matrix_trans, filter_players=match_const.singles)
                 match_const.round_persons_top.append(person_top) 
                 match_const.round_persons_bottom.append(person_bottom)
                 
-                if match_const.round_status == 1 and len(ball_shot_idx_in_round) == 1:
+                if match_const.round_status == 1 and len(ball_shot_idx_in_round) > 0: #判断出击打
+                    logger.info('--------in shot check--------')                   
+                    ## 出现多个击打，取中间的
+                    middle_index = len(ball_shot_idx_in_round) // 2
+                    middle_element = ball_shot_idx_in_round[middle_index]
+                    # 轨迹列表的个数：match_const.round_ball_track_cal_cnt 中的第 middle_element 个
+                    # 为其他序列的倒数：middle_element-match_const.round_ball_track_cal_cnt
                     ########### 下面是个负数 ############
-                    # round_shot_cnt = ball_shot_idx_in_round[0] - match_const.round_ball_track_cal_cnt 
-                    # whole_shot_cnt = match_const.all_frames_count + ball_shot_idx_in_round[0] - match_const.round_ball_track_cal_cnt 
-                    round_shot_cnt = ball_shot_idx_in_round[0] - cal_ball_track_len 
-                    whole_shot_cnt = match_const.all_frames_count + ball_shot_idx_in_round[0] - cal_ball_track_len
+                    round_shot_cnt = middle_element - cal_ball_track_len #实际长度
+                    whole_shot_cnt = match_const.all_frames_count + round_shot_cnt
                     
-                    if match_const.round_ball_track[round_shot_cnt] != [None, None]:
+                    logger.debug(f'middle_element: {middle_element}')                   
+                    logger.debug(f'cal_ball_track_len: {cal_ball_track_len}')
+                    logger.debug(f'round_shot_cnt: {round_shot_cnt}')
+
+                    logger.debug(f'match_const.round_ball_track[round_shot_cnt]: { match_const.round_ball_track[round_shot_cnt]}')
+
+                    if match_const.round_ball_track[round_shot_cnt] != [None, None] and 4<= middle_element <=5: #不为0，且在中间位置的弹跳
                         if len(match_const.round_shot_frame_list) > 0:
-                            # if whole_shot_cnt - match_const.round_shot_frame_list[-1] < match_const.min_shot_frame_margin: #小于最小间隔，认为是同一次
-                            if whole_shot_cnt - match_const.round_shot_frame_list[-1] < 0: #小于最小间隔，认为是同一次，无操作
+                            if (whole_shot_cnt - match_const.round_shot_frame_list[-1]) == 0:  #检测到的为同一帧
+                                pass
+                            ##小于最小间隔，认为是同一次，已新检测到为准
+                            elif (whole_shot_cnt - match_const.round_shot_frame_list[-1]) < match_const.min_shot_frame_margin: #小于阈值，以新帧为主
+                            # elif whole_shot_cnt - match_const.round_shot_frame_list[-1] < 0: 
+                                logger.warning(f'POP last shot point')
                                 match_const.round_shot_frame_list.pop() 
                                 match_const.round_shot_frame_property.pop()   
+                                ### 根据弹跳点和人的位置，添加属性；上击球-1，下击球-2， 弹跳-0
+                                print('cal_ball_track_len: ', cal_ball_track_len)
+                                print('match_const.round_persons_top-len: ', len(match_const.round_persons_top))
+                                # print('match_const.round_persons_top: ', match_const.round_persons_top)
+                                ####################对于shot_property中对于人位置的使用##############################
+                                # 使用当前位置更为合适，是在当前帧检测出，人跑过来时需要时间的，而击完球的瞬间，人一般是不动的
+                                property = person_detector.shot_property(match_const.round_persons_top, 
+                                                                        match_const.round_persons_bottom,
+                                                                        shot_x[middle_index], shot_y[middle_index])# 这里的shot_x和shot_y为list，取0
+                                match_const.round_shot_frame_list.append(whole_shot_cnt) 
+                                match_const.round_shot_frame_property.append(property)      
+                            elif (whole_shot_cnt - match_const.round_shot_frame_list[-1]) > match_const.min_shot_frame_margin: #大于阈值，直接添加
+                                property = person_detector.shot_property(match_const.round_persons_top, 
+                                                                        match_const.round_persons_bottom,
+                                                                        shot_x[middle_index], shot_y[middle_index])# 这里的shot_x和shot_y为list，取0
+                                match_const.round_shot_frame_list.append(whole_shot_cnt) 
+                                match_const.round_shot_frame_property.append(property)  
+                            else:
+                                logger.error('(whole_shot_cnt - match_const.round_shot_frame_list[-1]) < match_const.min_shot_frame_margin')
                         else:
                             ### 根据弹跳点和人的位置，添加属性；上击球-1，下击球-2， 弹跳-0
-                            print('ball_shot_idx_in_round[0]: ', ball_shot_idx_in_round[0])
                             print('cal_ball_track_len: ', cal_ball_track_len)
-                            print('round_shot_cnt: ', round_shot_cnt)
-
-                            print('match_const.round_ball_track-len: ', len(match_const.round_ball_track))
-                            print('match_const.round_ball_track: ', match_const.round_ball_track)
-
                             print('match_const.round_persons_top-len: ', len(match_const.round_persons_top))
-                            print('match_const.round_persons_top: ', match_const.round_persons_top)
-
-                            property = person_detector.shot_property(match_const.round_persons_top[round_shot_cnt], 
-                                                                    match_const.round_persons_bottom[round_shot_cnt],
-                                                                    shot_x[0], shot_y[0])# 这里的shot_x和shot_y为list，取0
+                            # print('match_const.round_persons_top: ', match_const.round_persons_top)
+                            property = person_detector.shot_property(match_const.round_persons_top, 
+                                                                    match_const.round_persons_bottom,
+                                                                    shot_x[middle_index], shot_y[middle_index])# 这里的shot_x和shot_y为list，取0    
+                            
+                            logger.debug(f'whole_shot_cnt: {whole_shot_cnt}')
+                            logger.debug(f'property: {property}')
                             
                             match_const.round_shot_frame_list.append(whole_shot_cnt) 
-                            match_const.round_shot_frame_property.append(property)        
+                            match_const.round_shot_frame_property.append(property)  
                 
                 logger.debug(f'ball_shot_idx_in_round: {ball_shot_idx_in_round}')
                 logger.debug(f'shot_frame_list: {match_const.round_shot_frame_list}')
@@ -269,7 +331,9 @@ if __name__ == '__main__':
 
                 s6 = time.perf_counter()
                 match_const.round_frames_check_res.append(1) # 此帧有效
-                logger.debug(f'round_status: {match_const.round_status}, sum_check_res: {sum(match_const.round_frames_check_res[-match_const.two_second_frame:])} ')
+                logger.debug(f'round_status: {match_const.round_status}, \
+                               sum_check_res: {sum(match_const.round_frames_check_res[-match_const.two_second_frame:])} \
+                               round_count: {match_const.round_cnt} ')
                 if match_const.round_status == 0 and \
                     sum(match_const.round_frames_check_res[-match_const.two_second_frame:]) > match_const.valid_frame_two:
                     match_const.round_status_frame = match_const.round_frames_cnt
