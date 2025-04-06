@@ -81,8 +81,8 @@ class BounceDetector:
 
 
         features['ball_hit'] = 0       
-        print('features: \n', features)
-        print('len-features: ', len(features))
+        # print('features: \n', features)
+        # print('len-features: ', len(features))
         for i in range(1, len(features)-1):
             negative_position_change = (features['y_diff_inv_1'].iloc[i] >= 0 > features['y_diff_inv_1'].iloc[i + 1]) or \
                                         (features['y_diff_inv_1'].iloc[i] > 0 >= features['y_diff_inv_1'].iloc[i + 1])
@@ -91,7 +91,7 @@ class BounceDetector:
 
             if negative_position_change or positive_position_change: #前后有值的变化
                 features.loc[features.index[i], 'ball_hit'] = 1
-        print('afrer features: \n', features)
+        # print('afrer features: \n', features)
 
         frame_nums_with_ball_hits = features[features['ball_hit'] == 1].index.tolist()
 
@@ -113,7 +113,7 @@ class BounceDetector:
         # y_ball_interpolated = df_ball_track['y'].tolist()
 
         df_ball_track['ball_hit'] = 0
-        print('df_ball_track: \n', df_ball_track)
+        # print('df_ball_track: \n', df_ball_track)
 
         ### 滑动平均
         df_ball_track['y_rolling_mean'] = df_ball_track['y'].rolling(window=5, min_periods=1,center=False).mean()
@@ -146,13 +146,13 @@ class BounceDetector:
                 # max_value_x = df_ball_track['delta_x'].max()
                 # min_value_x = df_ball_track['delta_x'].min()
                 if max_value < 100 :## 认为中间阶段的抛物线下落，而非击球
-                    print('///////The parabola falls/////////')
+                    # print('///////The parabola falls/////////')
                     pass
                 else:
                     df_ball_track.loc[df_ball_track.index[i], 'ball_hit'] = 1
 
         frame_nums_with_ball_hits = df_ball_track[df_ball_track['ball_hit'] == 1].index.tolist()
-        print('after df_ball_track: \n', df_ball_track)
+        # print('after df_ball_track: \n', df_ball_track)
         x = df_ball_track['x'].iloc[frame_nums_with_ball_hits].tolist()
         y = df_ball_track['y'].iloc[frame_nums_with_ball_hits].tolist()
         return frame_nums_with_ball_hits, x, y

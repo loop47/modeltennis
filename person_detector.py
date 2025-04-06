@@ -100,7 +100,7 @@ class PersonDetector():
         for i_top in range(len(persons_top) - 1, -1, -1):
             if persons_top[i_top] != [None]:
                 for x in persons_top[i_top]: # x0为长度为4的list，x1,y1,x2,y2 0,1,2,3
-                    print('persons_top: ', x)
+                    # print('persons_top: ', x)
                     human_width_half = (x[0][2] - x[0][0]) // 2 # 肩宽
                     # 检查点是否在外扩矩形内部
                     if (x[0][0] - human_width_half) <= shot_x <= (x[0][2] + human_width_half) and \
@@ -111,10 +111,10 @@ class PersonDetector():
             if persons_bottom[i_bottom] != [None]:
                 for x in persons_bottom[i_bottom]:  # x0为长度为4的list，x1,y1,x2,y2 0,1,2,3
                     human_width_half = (x[0][2] - x[0][0]) // 2 # 肩宽
-                    print('persons_bottom: ', x)
+                    # print('persons_bottom: ', x)
                     # 检查点是否在外扩矩形内部
-                    print('x-thres: ', (x[0][0] - human_width_half), (x[1][0] + human_width_half))
-                    print('y-thres: ', (x[0][1] - human_width_half), (x[1][1] + human_width_half//2))
+                    # print('x-thres: ', (x[0][0] - human_width_half), (x[1][0] + human_width_half))
+                    # print('y-thres: ', (x[0][1] - human_width_half), (x[1][1] + human_width_half//2))
                     if (x[0][0] - human_width_half) <= shot_x <= (x[0][2] + human_width_half) and \
                         (x[0][1] - human_width_half) <= shot_y <= (x[0][3] + human_width_half//2):  # 上半场运动员是可能在身前击球的，这里对y有个操作
                         bottom_shot = 1  

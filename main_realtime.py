@@ -37,8 +37,8 @@ if __name__ == '__main__':
     parser.add_argument('--path_ball_track_model', default = './models/TrackNet_model_best.pt', type=str, help='path to pretrained model for ball detection')
     parser.add_argument('--path_court_model', default = './models/model_tennis_court_det.pt',type=str, help='path to pretrained model for court detection')
     parser.add_argument('--path_bounce_model',default = './models/ctb_regr_bounce.cbm', type=str, help='path to pretrained model for bounce detection')
-    parser.add_argument('--path_input_video', default= './DjokovicVSKorda_Miami2025_720p.mp4', type=str, help='path to input video')
-    parser.add_argument('--path_output_video', default= './DjokovicVSKorda_Miami2025_720p_res.mp4', type=str, help='path to output video')
+    parser.add_argument('--path_input_video', default= './test_video/2022SinnerVsThanas/SinnerVsThanas.mp4', type=str, help='path to input video')
+    parser.add_argument('--path_output_video', default= './test_video/2022SinnerVsThanas/SinnerVsThanas_res.mp4', type=str, help='path to output video')
     args = parser.parse_args()
    
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
@@ -52,6 +52,10 @@ if __name__ == '__main__':
     in_width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     in_height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))  
     fps = int(cap.get(cv2.CAP_PROP_FPS))
+    logger.info('############# The program begins #############')
+    logger.info(f'VIDEO INPUT: {args.path_input_video}')
+    logger.info(f'VIDEO INFO: in-width: {in_width}, in-height: {in_height}, fps: {fps}')
+
     # 计分牌
     socre_board = TennisScoreboard()
     # 网球场地Mini_court
@@ -64,8 +68,8 @@ if __name__ == '__main__':
 
     # 是否保存结果视频
     if match_const.save_video:
-        output = cv2.VideoWriter(args.path_output_video, cv2.VideoWriter_fourcc(*'XVID'), fps, (in_width * 2, in_height))
-    
+         #程序内对图片进行了缩放，这里直接指定 - 1280 * 2, 720
+        output = cv2.VideoWriter(args.path_output_video, cv2.VideoWriter_fourcc(*'XVID'), fps, (1280 * 2, 720))
     # 读入视频流，开始处理
     while cap.isOpened():
         ret, frame = cap.read()
@@ -80,7 +84,7 @@ if __name__ == '__main__':
                 match_const.increase_with_invalid_frame()     
             else: # 将图片列表维持在3张，因为球检测需要连续3帧
                 if match_const.time_statis:
-                    s1 = time.perf_counter()
+                    s1 = time.perf_counter() 
                 # ball detection
                 logger.info('[ball detection]')
                 match_const.ball_pred = ball_detector.infer_model(match_const.cal_frames, match_const.ball_pred) # ball_detector需要三帧图片完成推理
@@ -100,11 +104,12 @@ if __name__ == '__main__':
                 
                 cal_ball_track = match_const.round_ball_track[-match_const.round_ball_track_cal_cnt:]
                 cal_ball_track_len = len(cal_ball_track) #在初始阶段，list可能比这短
-                print('cal_ball_track_len: ', cal_ball_track_len)
-                print('cal_ball_track: ', cal_ball_track)
+                logger.debug(f'cal_ball_track_len: {cal_ball_track_len}')
+                logger.debug(f'cal_ball_track: {cal_ball_track}')
                 # 1. 球场关键点没检测到，表示非全景图片
                 # 2. 判断是否所有值都为 None, 将嵌套列表转换为 NumPy 数组
                 if kp_points is None or np.all(np.array(cal_ball_track) == None): 
+                    logger.info(f'kp_points: {kp_points}, np.all(np.array(cal_ball_track) == None): {np.all(np.array(cal_ball_track) == None)}')
                     match_const.round_frames_check_res.append(0) # 此帧无效
                     match_const.round_persons_top.append([None])  # 把行人检测放在了后面，因此这里需要加上行人
                     match_const.round_persons_bottom.append([None])
@@ -209,7 +214,9 @@ if __name__ == '__main__':
                         if len(match_const.bounces_frame_list) > 0:
                             if (whole_bounce_cnt - match_const.bounces_frame_list[-1]) == 0:  #检测到的为同一帧
                                 pass
-                            elif (whole_bounce_cnt - match_const.bounces_frame_list[-1]) < match_const.min_bounce_frame_margin: #已新检测到为准
+                            # elif (whole_bounce_cnt - match_const.bounces_frame_list[-1]) < match_const.min_bounce_frame_margin: #已新检测到为准
+                            ################不去重，以下elif要同步修改#########
+                            elif (whole_bounce_cnt - match_const.bounces_frame_list[-1]) < 0: #去重效果并不好
                                 logger.warning(f'POP last bounces point')
                                 ############不能打印.pop()，这样将会导致误操作###########
                                 # logger.warning(f'round_bounces_point-pop: {match_const.round_bounces_point_list.pop()}')
@@ -227,14 +234,17 @@ if __name__ == '__main__':
                                 match_const.bounces_frame_list.append(whole_bounce_cnt)
                                 match_const.zone_id_list_list.append(zone_id_list)
 
-                            elif (whole_bounce_cnt - match_const.bounces_frame_list[-1]) >= match_const.min_bounce_frame_margin: #大于阈值，新增
+                            # elif (whole_bounce_cnt - match_const.bounces_frame_list[-1]) >= match_const.min_bounce_frame_margin: #大于阈值，新增
+                            ######### 同步修改################
+                            elif (whole_bounce_cnt - match_const.bounces_frame_list[-1]) > 0: #大于阈值，新增
                                 
                                 match_const.minimap_bounces_point_list.append(minimap_bounces_point)
                                 match_const.round_bounces_point_list.append(bounces_point)
                                 match_const.bounces_frame_list.append(whole_bounce_cnt)
                                 match_const.zone_id_list_list.append(zone_id_list)
                             else:
-                                logger.error('(whole_bounce_cnt - match_const.bounces_frame_list[-1]) < match_const.min_bounce_frame_margin')
+                                # logger.error('(whole_bounce_cnt - match_const.bounces_frame_list[-1]) < match_const.min_bounce_frame_margin')
+                                logger.error('Enter wrong')
 
                         else:
                             match_const.minimap_bounces_point_list.append(minimap_bounces_point)
@@ -246,8 +256,8 @@ if __name__ == '__main__':
                 logger.debug(f'round_bounces_point_list: {match_const.round_bounces_point_list}')
                 logger.debug(f'bounces_frame_list: {match_const.bounces_frame_list}')
                 logger.debug(f'zone_id_list_list: {match_const.zone_id_list_list}')
-                
-                s4 = time.perf_counter()
+                if match_const.time_statis:                
+                    s4 = time.perf_counter()
                 logger.info(f'person detection')
                 person_top, person_bottom = person_detector.track_players(match_const.cal_frames[-1], matrix_trans, filter_players=match_const.singles)
                 match_const.round_persons_top.append(person_top) 
@@ -281,8 +291,8 @@ if __name__ == '__main__':
                                 match_const.round_shot_frame_list.pop() 
                                 match_const.round_shot_frame_property.pop()   
                                 ### 根据弹跳点和人的位置，添加属性；上击球-1，下击球-2， 弹跳-0
-                                print('cal_ball_track_len: ', cal_ball_track_len)
-                                print('match_const.round_persons_top-len: ', len(match_const.round_persons_top))
+                                # print('cal_ball_track_len: ', cal_ball_track_len)
+                                # print('match_const.round_persons_top-len: ', len(match_const.round_persons_top))
                                 # print('match_const.round_persons_top: ', match_const.round_persons_top)
                                 ####################对于shot_property中对于人位置的使用##############################
                                 # 使用当前位置更为合适，是在当前帧检测出，人跑过来时需要时间的，而击完球的瞬间，人一般是不动的
@@ -301,8 +311,8 @@ if __name__ == '__main__':
                                 logger.error('(whole_shot_cnt - match_const.round_shot_frame_list[-1]) < match_const.min_shot_frame_margin')
                         else:
                             ### 根据弹跳点和人的位置，添加属性；上击球-1，下击球-2， 弹跳-0
-                            print('cal_ball_track_len: ', cal_ball_track_len)
-                            print('match_const.round_persons_top-len: ', len(match_const.round_persons_top))
+                            # print('cal_ball_track_len: ', cal_ball_track_len)
+                            # print('match_const.round_persons_top-len: ', len(match_const.round_persons_top))
                             # print('match_const.round_persons_top: ', match_const.round_persons_top)
                             property = person_detector.shot_property(match_const.round_persons_top, 
                                                                     match_const.round_persons_bottom,
@@ -317,8 +327,8 @@ if __name__ == '__main__':
                 logger.debug(f'ball_shot_idx_in_round: {ball_shot_idx_in_round}')
                 logger.debug(f'shot_frame_list: {match_const.round_shot_frame_list}')
                 logger.debug(f'shot_frame_property: {match_const.round_shot_frame_property}')
-
-                s5 = time.perf_counter()
+                if match_const.time_statis:
+                    s5 = time.perf_counter()
                 img_res = draw(match_const.cal_frames[-1], 
                                court_img, 
                                match_const.minimap_bounces_point_list,  
@@ -328,8 +338,8 @@ if __name__ == '__main__':
                                person_top, 
                                person_bottom, 
                                draw_trace=True)
-
-                s6 = time.perf_counter()
+                if match_const.time_statis:
+                    s6 = time.perf_counter()
                 match_const.round_frames_check_res.append(1) # 此帧有效
                 logger.debug(f'round_status: {match_const.round_status}, \
                                sum_check_res: {sum(match_const.round_frames_check_res[-match_const.two_second_frame:])} \
@@ -355,13 +365,13 @@ if __name__ == '__main__':
                     cv2.imshow('res', img_concat)
                     # 根据video_debug判断视频是否会暂停
                     cv2.waitKey(0) if match_const.video_debug else cv2.waitKey(1)
-
                 if match_const.save_video:
+                    logger.info(f'img_concat.shape: {img_concat.shape}' )               
                     output.write(img_concat)
                 match_const.cal_frames.pop(0) # 移除第一帧图片
                 match_const.round_frames_cnt += 1
-
-                s7 = time.perf_counter()
+                if match_const.time_statis:
+                    s7 = time.perf_counter()
                 if match_const.time_statis:
                     logger.info(f'[time static]: \n \
                                 BallDetector              {(s2 - s1)} s, \n \
@@ -370,11 +380,8 @@ if __name__ == '__main__':
                                 PersonDetector            {(s5 - s4)} s, \n \
                                 draw                      {(s6 - s5)} s, \n \
                                 ShowResult                {(s7 - s6)} s' )
-
             logger.debug(f'frames_check_res----------: {match_const.round_frames_check_res}')
             logger.debug(f'round_cnt: {match_const.round_cnt}')
-            
-
         else:
             # 在视频播放完的时候，如果round_status==1,计算下得分,此部分只在测试短视频时会出现，一般情况不会出现
             logger.debug('ret----------------------------------1')
@@ -400,7 +407,9 @@ if __name__ == '__main__':
                 # 这个记分牌就等用户按键后再结束
                 cv2.waitKey(0)
             break  
-
+        # 按下 'q' 键退出
+        if cv2.waitKey(1) & 0xFF == ord('q'):
+            break
     cap.release()
     if match_const.save_video:
         output.release()

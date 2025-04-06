@@ -189,19 +189,40 @@ class TennisScoreboard:
         logger.debug(f'groups: {groups}')
 
         if len(groups) > 0:
-            # groups[-1] ###看最后一组的第一个值落在哪
-            if int(4) in groups[-1][0]: ## 落在上半场
-                if int(8) in groups[-1][0]: #落在单人上半场
-                    self.add_point(2)
-                else:
-                    self.add_point(1)
+            # groups[-1] 
+            # ### method1：看最后一组的第一个值落在哪；如此判断，会导致提前的误识别，可能导致判断出界
+            # if int(4) in groups[-1][0]: ## 落在上半场
+            #     if int(8) in groups[-1][0]: #落在单人上半场
+            #         self.add_point(2)
+            #     else:
+            #         self.add_point(1)
             
-            if int(5) in groups[-1][0]: ## 落在下半场
-                if int(9) in groups[-1][0]: #落在单人下半场
-                    self.add_point(1)
-                else:
-                    self.add_point(2)
+            # if int(5) in groups[-1][0]: ## 落在下半场
+            #     if int(9) in groups[-1][0]: #落在单人下半场
+            #         self.add_point(1)
+            #     else:
+            #         self.add_point(2)
 
+            # ### method2：看最后一组的是否有值落在对应区域内
+            flag = 0
+            if int(4) in groups[-1][0]: ## 落在上半场
+                for x in groups[-1]:
+                    if int(8) in x: #落在单人上半场
+                        self.add_point(2)
+                        flag = 1
+                        break
+                if flag == 0:
+                    self.add_point(1)
+            elif int(5) in groups[-1][0]: ## 落在下半场
+                for x in groups[-1]:
+                    if int(9) in x: #落在单人下半场
+                        self.add_point(1)
+                        flag = 1
+                        break
+                if flag == 0:
+                    self.add_point(1)
+            else:
+                print('error')
 
 if __name__ == '__main__':
     # Create a blank image
