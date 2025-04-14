@@ -22,7 +22,7 @@ from utils import draw, cal_minimap_bounces_point
 
 date = dt.now().strftime('%Y%m%d_%H%M%S')
 logging.basicConfig(
-    level=logging.DEBUG,  # 设置日志级别  CRITICAL, ERROR, WARNING, INFO, DEBUG, NOTSET,
+    level=logging.INFO,  # 设置日志级别  CRITICAL, ERROR, WARNING, INFO, DEBUG, NOTSET,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',  # 设置日志格式
     handlers=[
         logging.FileHandler(f"log/{date}.log"),  # 将日志写入文件
@@ -35,10 +35,11 @@ logger = logging.getLogger(__name__)  # 获取当前模块的日志记录器
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--path_ball_track_model', default = './models/TrackNet_model_best.pt', type=str, help='path to pretrained model for ball detection')
-    parser.add_argument('--path_court_model', default = './models/model_tennis_court_det.pt',type=str, help='path to pretrained model for court detection')
+    # parser.add_argument('--path_court_model', default = './models/model_tennis_court_det.pt',type=str, help='path to pretrained model for court detection')
+    parser.add_argument('--path_court_model', default = './models/model_tennis_court_det_0413.pt',type=str, help='path to pretrained model for court detection')
     parser.add_argument('--path_bounce_model',default = './models/ctb_regr_bounce.cbm', type=str, help='path to pretrained model for bounce detection')
-    parser.add_argument('--path_input_video', default= './test_video/2022SinnerVsThanas/SinnerVsThanas.mp4', type=str, help='path to input video')
-    parser.add_argument('--path_output_video', default= './test_video/2022SinnerVsThanas/SinnerVsThanas_res.mp4', type=str, help='path to output video')
+    parser.add_argument('--path_input_video', default= './test_video_hd/20250413-173704.mp4', type=str, help='path to input video')
+    parser.add_argument('--path_output_video', default= './res_hd/20250413-173704_res.mp4', type=str, help='path to output video')
     args = parser.parse_args()
    
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
@@ -86,7 +87,7 @@ if __name__ == '__main__':
                 if match_const.time_statis:
                     s1 = time.perf_counter() 
                 # ball detection
-                logger.info('[ball detection]')
+                logger.info('[Step1-1: ball detection]')
                 match_const.ball_pred = ball_detector.infer_model(match_const.cal_frames, match_const.ball_pred) # ball_detector需要三帧图片完成推理
                 match_const.round_ball_track.append(match_const.ball_pred)
                 logger.debug(f'match_const.round_ball_track-len: {len(match_const.round_ball_track)}')
@@ -94,7 +95,7 @@ if __name__ == '__main__':
                 if match_const.time_statis:
                     s2 = time.perf_counter()
                 # court detection
-                logger.debug('[court detection]')
+                logger.info('[Step1-2: court detection]')
                 matrix_trans, kp_points = court_detector.infer_model(match_const.cal_frames[-1]) # 当前帧
                 match_const.round_homography_matrices.append(matrix_trans)
                 match_const.round_kp_points_list.append(kp_points)
@@ -109,7 +110,8 @@ if __name__ == '__main__':
                 # 1. 球场关键点没检测到，表示非全景图片
                 # 2. 判断是否所有值都为 None, 将嵌套列表转换为 NumPy 数组
                 if kp_points is None or np.all(np.array(cal_ball_track) == None): 
-                    logger.info(f'kp_points: {kp_points}, np.all(np.array(cal_ball_track) == None): {np.all(np.array(cal_ball_track) == None)}')
+                    logger.debug(f'kp_points: {kp_points}, np.all(np.array(cal_ball_track) == None): {np.all(np.array(cal_ball_track) == None)}')
+                    logger.info(f'No det result frame')
                     match_const.round_frames_check_res.append(0) # 此帧无效
                     match_const.round_persons_top.append([None])  # 把行人检测放在了后面，因此这里需要加上行人
                     match_const.round_persons_bottom.append([None])
@@ -138,14 +140,12 @@ if __name__ == '__main__':
                                 logger.debug(f'zone_id: {zone_id_list}')
                                 match_const.bounces_frame_list.append(match_const.round_shot_frame_list[tmp_check])
                                 match_const.zone_id_list_list.append(zone_id_list)
-
                         socre_board.determine_score(match_const.singles, 
                                                     match_const.bounces_frame_list, 
                                                     match_const.zone_id_list_list, 
                                                     match_const.round_shot_frame_list, 
                                                     match_const.round_shot_frame_property)
                         match_const.round_clear()
-
                     img_res = match_const.cal_frames[-1].copy()
                     # 水平拼接原始图像和处理后的图像
                     socre_board.display_scores(img_res)
@@ -158,10 +158,16 @@ if __name__ == '__main__':
                         output.write(img_concat)
                     match_const.cal_frames.pop(0) # 移除第一帧图片
                     match_const.round_frames_cnt += 1
+                    
+                    if match_const.time_statis:
+                        s7 = time.perf_counter()
+                        logger.info(f'[time static]: \n \
+                                    BallDetector              {(s2 - s1)} s, \n \
+                                    CourtDetectorNet          {(s3 - s2)} s, \n \
+                                    All cost                  {(s7 - s1)} s' 
+                                    )
                     continue
-
-                logger.info('bounce detection')
-                
+                logger.info('[step2: bounce detection]')
                 bounces = bounce_detector.predict(cal_ball_track)  
                 # Get Ball Hit Frames
                 # bounces, ball_shot_idx_in_round, ball_track = bounce_detector.predict_and_hit(ball_track) 
@@ -258,7 +264,7 @@ if __name__ == '__main__':
                 logger.debug(f'zone_id_list_list: {match_const.zone_id_list_list}')
                 if match_const.time_statis:                
                     s4 = time.perf_counter()
-                logger.info(f'person detection')
+                logger.info(f'[step1-3: person detection]')
                 person_top, person_bottom = person_detector.track_players(match_const.cal_frames[-1], matrix_trans, filter_players=match_const.singles)
                 match_const.round_persons_top.append(person_top) 
                 match_const.round_persons_bottom.append(person_bottom)
@@ -365,21 +371,21 @@ if __name__ == '__main__':
                     cv2.imshow('res', img_concat)
                     # 根据video_debug判断视频是否会暂停
                     cv2.waitKey(0) if match_const.video_debug else cv2.waitKey(1)
-                if match_const.save_video:
-                    logger.info(f'img_concat.shape: {img_concat.shape}' )               
+                if match_const.save_video:               
                     output.write(img_concat)
                 match_const.cal_frames.pop(0) # 移除第一帧图片
                 match_const.round_frames_cnt += 1
                 if match_const.time_statis:
                     s7 = time.perf_counter()
-                if match_const.time_statis:
                     logger.info(f'[time static]: \n \
                                 BallDetector              {(s2 - s1)} s, \n \
                                 CourtDetectorNet          {(s3 - s2)} s, \n \
                                 BounceDetector            {(s4 - s3)} s, \n \
                                 PersonDetector            {(s5 - s4)} s, \n \
                                 draw                      {(s6 - s5)} s, \n \
-                                ShowResult                {(s7 - s6)} s' )
+                                ShowResult                {(s7 - s6)} s, \n \
+                                All cost                  {(s7 - s1)} s' 
+                                )
             logger.debug(f'frames_check_res----------: {match_const.round_frames_check_res}')
             logger.debug(f'round_cnt: {match_const.round_cnt}')
         else:

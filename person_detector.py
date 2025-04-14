@@ -42,6 +42,38 @@ class PersonDetector():
                 persons_boxes.append(box.detach().cpu().numpy())
                 probs.append(score.detach().cpu().numpy())
         return persons_boxes, probs
+    def infer_model(self, image):
+        bboxes, probs = [], []
+        bboxes, probs = self.detect(image, person_min_score=0.85)
+        return bboxes, probs
+    
+    def track_players_sub1(self, image, bboxes, probs, matrix, filter_players=False):
+        if matrix is not None:
+            person_top, person_bottom = self.detect_top_and_bottom_players_sub2(image, bboxes, probs, matrix, filter_players)
+        else:
+            person_top, person_bottom = [], []
+        return person_top, person_bottom   
+    
+    def detect_top_and_bottom_players_sub2(self, image, bboxes, probs, inv_matrix, filter_players=False):
+        matrix = cv2.invert(inv_matrix)[1]
+        mask_top_court = cv2.warpPerspective(self.ref_top_court, matrix, image.shape[1::-1])
+        mask_bottom_court = cv2.warpPerspective(self.ref_bottom_court, matrix, image.shape[1::-1])
+        person_bboxes_top, person_bboxes_bottom = [], []
+
+        # bboxes, probs = self.detect(image, person_min_score=0.85)
+        if len(bboxes) > 0:
+            person_points = [[int((bbox[2] + bbox[0]) / 2), int(bbox[3])] for bbox in bboxes] #下侧包围框中心点
+            person_bboxes = list(zip(bboxes, person_points))
+  
+            person_bboxes_top = [pt for pt in person_bboxes if mask_top_court[pt[1][1]-1, pt[1][0]] == 1]
+            person_bboxes_bottom = [pt for pt in person_bboxes if mask_bottom_court[pt[1][1] - 1, pt[1][0]] == 1]
+
+            if filter_players:
+                person_bboxes_top, person_bboxes_bottom = self.filter_players(person_bboxes_top, person_bboxes_bottom,
+                                                                              matrix)
+            else: # 对网球不过滤，也不应该超过两人 To do
+                pass
+        return person_bboxes_top, person_bboxes_bottom
     
     def detect_top_and_bottom_players(self, image, inv_matrix, filter_players=False):
         matrix = cv2.invert(inv_matrix)[1]
