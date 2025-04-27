@@ -7,3 +7,7 @@ log/
 **/*.mp4
 **/*.avi
 models/fasterrcnn_resnet50_fpn_coco-258fb6c6.pth
+
+tmp/
+# 大文件丢弃
+models/action_model.h5 

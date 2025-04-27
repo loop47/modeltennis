@@ -4,12 +4,15 @@ import os
 import logging
 import numpy as np
 import cv2
+# from keras.models import load_model
+
+# from MoveNet import run_inference
 
 # 获取与主模块相同的日志记录器
 logger = logging.getLogger(__name__)
 
 class TennisScoreboard:
-    def __init__(self):
+    def __init__(self, action_model_path = None):
         # 网球场地竖直，1为远端球员，即屏幕上方球员；2为近端球员，即屏幕下方球员
         self.scores = {1: 0, 2: 0}       # 分
         self.scores_show = {1: 0, 2: 0}  # 显示得分
@@ -21,6 +24,15 @@ class TennisScoreboard:
         self.batting = [0, 0]
         #The target for now is 6 but can be changed in the future
         self.target_games = 6
+
+        if action_model_path == None:
+            self.action_model = None
+        else:
+            # self.action_model = load_model(action_model_path, compile=False)
+            self.action_model = None
+        ## 四分类模型
+        self.movement_mapping = {0: 'backhand', 1: 'forehand', 2: 'serve', 3: 'smash'}
+        self.HEIGHT, self.WEIGHT =  135, 240
 
     def add_point(self, player):
         """
@@ -145,8 +157,35 @@ class TennisScoreboard:
                 if len(bounces_frame_list)==0 or (shot_frame_list[i] - bounces_frame_list[-1] > margin):
                     return i
         return -1
+    
+    # 准备加入动作识别模型进行判断的
+    def action_recognition(self, round_persons_top_img, round_persons_bottom_img):
+        if round_persons_top_img == None:
+            return 0
+        # frame_numbers = [2, 4, 6, 8, 10, 12, 14, 16, 17, 19, 20, 22, 23, 25, 26, 28,
+        #                 29, 31, 32, 34, 35, 37, 38, 40, 42, 44, 46, 48, 50, 52, 54, 56]
+        # for frame_number in frame_numbers:
+            
+        #     frame = round_persons_top_img[frame_number - 1]
+        #     frame = run_inference(self.HEIGHT, self.WEIGHT, frame)
+        #     # cv2.imshow('skel', frame)
+        #     # cv2.waitKey(3)
+        #     frame = np.array(frame).astype(np.float32)
+        #     frame = frame / 255.0
+        #     selected_frames = np.append(selected_frames, np.array([frame]), axis=0)
+        # predictions = self.model.predict(np.expand_dims(selected_frames, axis=0))
+        # print('predictions: ', predictions)
+        # predicted_class = np.argmax(predictions)
+        # return predicted_class
 
-    def determine_score(self, singles, bounces_frame_list, zone_id_list_list, shot_frame_list, shot_frame_property):
+    def determine_score(self, singles, 
+                        bounces_frame_list, 
+                        zone_id_list_list, 
+                        shot_frame_list, 
+                        shot_frame_property,
+                        round_persons_top_img = None,
+                        round_persons_bottom_img = None
+                        ):
         logger.debug('//////in determine_score//////')
         logger.debug(f'bounces_frame_list: {bounces_frame_list}')
         logger.debug(f'zone_id_list_list: {zone_id_list_list}')
@@ -187,8 +226,32 @@ class TennisScoreboard:
             groups.append(current_group)
 
         logger.debug(f'groups: {groups}')
+        if len(groups) == 0: # 无区域，基本不会出现
+            pass
+        elif len(groups) == 1: # 只有一次弹跳，需要判断是发球失误还是发球得分
+            ret = self.action_recognition(round_persons_top_img, round_persons_bottom_img)
+            if ret == 2: # 表示发球，则此回合判分
+                flag = 0
+                if int(4) in groups[-1][0]: ## 最后一个落在上半场
+                    for x in groups[-1]:
+                        if int(8) in x: #落在单人上半场
+                            self.add_point(2) # 下半场选手得分
+                            flag = 1
+                            break
+                    if flag == 0:
+                        self.add_point(1) #上半场选手得分
 
-        if len(groups) > 0:
+                elif int(5) in groups[-1][0]: ## 最后一个落在下半场
+                    for x in groups[-1]:
+                        if int(9) in x: #落在单人下半场
+                            self.add_point(1) # 上半场选手得分
+                            flag = 1
+                            break
+                    if flag == 0:
+                        self.add_point(2)
+            else: #，否则为传递球,不判分
+                pass
+        else: # 有多次弹跳
             # groups[-1] 
             # ### method1：看最后一组的第一个值落在哪；如此判断，会导致提前的误识别，可能导致判断出界
             # if int(4) in groups[-1][0]: ## 落在上半场
@@ -205,22 +268,40 @@ class TennisScoreboard:
 
             # ### method2：看最后一组的是否有值落在对应区域内
             flag = 0
-            if int(4) in groups[-1][0]: ## 落在上半场
+            if int(4) in groups[-1][0]: ## 最后一个落在上半场
+                ### 判断上一个球是否在界内
+                if int(5) in groups[-2][0]: ## 最后第二个落在下半场
+                    for x in groups[-2]:
+                        if int(9) in x: # 落在单人下半场，倒数第二个未出界，按原有逻辑判断
+                            pass
+                        else:  #倒数第二个球出界，认为是对方出界后把球打了过来
+                            self.add_point(1) #上半场选手得分
+                            break
                 for x in groups[-1]:
                     if int(8) in x: #落在单人上半场
-                        self.add_point(2)
+                        self.add_point(2) # 下半场选手得分
                         flag = 1
                         break
                 if flag == 0:
-                    self.add_point(1)
-            elif int(5) in groups[-1][0]: ## 落在下半场
+                    self.add_point(1) #上半场选手得分
+
+            elif int(5) in groups[-1][0]: ## 最后一个落在下半场
+                ### 判断上一个球是否在界内
+                if int(4) in groups[-2][0]: ## 最后第二个落在上半场
+                    for x in groups[-2]:
+                        if int(8) in x: #落在单人上半场
+                            pass
+                        else: #倒数第二个球出界，认为是对方出界后把球打了过来
+                            self.add_point(2) # 下半场选手得分
+                            break
+
                 for x in groups[-1]:
                     if int(9) in x: #落在单人下半场
-                        self.add_point(1)
+                        self.add_point(1) # 上半场选手得分
                         flag = 1
                         break
                 if flag == 0:
-                    self.add_point(1)
+                    self.add_point(2)
             else:
                 print('error')
 

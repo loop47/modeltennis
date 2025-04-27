@@ -127,7 +127,6 @@ if __name__ == '__main__':
                 t3.join()
                 if match_const.time_statis:
                     s2 = time.perf_counter()
-                print("All tasks completed!")
                 logger.info('"All tasks completed!"')
                 # ball detection
                 logger.info('[Step1-1: ball detection]')

@@ -1,5 +1,5 @@
 import os
-
+import numpy as np
 class MatchConstant:
     def __init__(self,fps):
 
@@ -49,6 +49,10 @@ class MatchConstant:
         
         self.round_persons_top = [] 
         self.round_persons_bottom = []
+
+        self.round_persons_top_img = [] 
+        self.round_persons_bottom_img = [] 
+
         self.check_cons()
         
     def check_cons(self):
@@ -77,6 +81,9 @@ class MatchConstant:
         self.round_persons_top.clear() 
         self.round_persons_bottom.clear()
 
+        self.round_persons_top_img = [] 
+        self.round_persons_bottom_img = [] 
+
     def increase_with_invalid_frame(self):
         # 遇到无效帧时的数据自增操作
         self.round_frames_cnt += 1
@@ -86,6 +93,10 @@ class MatchConstant:
         self.round_kp_points_list.append([None])
         self.round_persons_top.append([None]) 
         self.round_persons_bottom.append([None])
+        # 无效帧不需要对img进行自增操作
+        # blank_frames = np.empty((0, 135, 240, 3), dtype=np.float32)
+        # self.round_persons_top_img.append(blank_frames) 
+        # self.round_persons_bottom_img.append(blank_frames) 
 
 if __name__ == '__main__':
     pass
