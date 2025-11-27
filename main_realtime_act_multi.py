@@ -39,8 +39,8 @@ if __name__ == '__main__':
     parser.add_argument('--path_court_model', default = './models/model_tennis_court_det_0413.pt',type=str, help='path to pretrained model for court detection')
     parser.add_argument('--path_bounce_model',default = './models/ctb_regr_bounce.cbm', type=str, help='path to pretrained model for bounce detection')
     parser.add_argument('--path_action_model',default = './models/action_model.h5', type=str, help='path to action recognition model')
-    parser.add_argument('--path_input_video', default= './test_video_hd/14_17-24_17.mp4', type=str, help='path to input video')
-    parser.add_argument('--path_output_video', default= './res_hd/14_17-24_17.mp4', type=str, help='path to output video')
+    parser.add_argument('--path_input_video', default= './test_video_hd/04_17-06_17.mp4', type=str, help='path to input video')
+    parser.add_argument('--path_output_video', default= './res_hd/04_17-06_17.mp4', type=str, help='path to output video')
     args = parser.parse_args()
    
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
@@ -93,7 +93,7 @@ if __name__ == '__main__':
     court_img = (np.stack((court, court, court), axis=2)*255).astype(np.uint8)
     # 计分使用到的常量
     match_const = MatchConstant(fps)
-
+    match_const.set_show_video(False)  #是否展示视频
     # 是否保存结果视频
     if match_const.save_video:
          #程序内对图片进行了缩放，这里直接指定 - 1280 * 2, 720
@@ -108,6 +108,8 @@ if __name__ == '__main__':
             match_const.all_frames_count += 1
             logger.info(f'///////Currently processing frame numbers_whole: {match_const.all_frames_count}//////////')
             logger.info(f'///////Currently processing frame numbers_round: {match_const.round_frames_cnt}//////////')
+            print(f'///////Currently processing frame numbers_round: {match_const.round_frames_cnt}//////////')
+            
             if len(match_const.cal_frames) != 3: # 球的检测使用的是连续3帧，未到3帧不能检测
                 match_const.increase_with_invalid_frame()     
             else: # 将图片列表维持在3张，因为球检测需要连续3帧
@@ -146,6 +148,10 @@ if __name__ == '__main__':
                 # if match_const.time_statis:
                 #     s3 = time.perf_counter()
                 
+                print('ball_pred: ', g_ball_pred)
+                print('matrix_trans: ', g_matrix_trans)
+                print('kp_points: ', g_kp_points)
+
                 cal_ball_track = match_const.round_ball_track[-match_const.round_ball_track_cal_cnt:]
                 cal_ball_track_len = len(cal_ball_track) #在初始阶段，list可能比这短
                 logger.debug(f'cal_ball_track_len: {cal_ball_track_len}')
@@ -500,9 +506,9 @@ if __name__ == '__main__':
                 #这里也是虚拟了一个计分牌，
                 final_frame = np.zeros((480, 640, 3), dtype=np.uint8)
                 socre_board.display_scores(final_frame)
-                cv2.imshow('res', final_frame)
-                # 这个记分牌就等用户按键后再结束
-                cv2.waitKey(0)
+                # cv2.imshow('res', final_frame)
+                # # 这个记分牌就等用户按键后再结束
+                # cv2.waitKey(0)
                 if match_const.save_video:               
                     output.write(img_concat)
             break  

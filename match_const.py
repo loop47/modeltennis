@@ -15,6 +15,7 @@ class MatchConstant:
         # 针对于整场比赛
         self.all_frames_count = -1         # 为了后续的计数方便，这里直接从-1开始算起
         self.cal_frames = []               # 维持3张图片，用于计算
+        self.frames_processed = 0
         self.round_ball_track_cal_cnt = 10 # 使用几个轨迹用于计算弹跳
 
         self.round_status = 0              # 0-回合终止， 1 回合开始
@@ -32,6 +33,7 @@ class MatchConstant:
         self.round_status_frame = -1
         self.round_frames_cnt = 0
         self.round_frames_check_res = []
+        self.round_action_check_res = []
         
         self.ball_pred = [None, None]  #这个在每回合要重新初始化******************
         self.round_ball_track = []
@@ -57,6 +59,10 @@ class MatchConstant:
         
     def check_cons(self):
         self.video_debug = False if not self.show_video else self.video_debug # 如果self.show_video为false则video_debug也为false
+    
+    def set_show_video(self, video_flag):
+        self.show_video = video_flag
+
 
     def round_clear(self):
         ## 1分计分完成，相应数据清空

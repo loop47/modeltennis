@@ -38,8 +38,8 @@ if __name__ == '__main__':
     # parser.add_argument('--path_court_model', default = './models/model_tennis_court_det.pt',type=str, help='path to pretrained model for court detection')
     parser.add_argument('--path_court_model', default = './models/model_tennis_court_det_0413.pt',type=str, help='path to pretrained model for court detection')
     parser.add_argument('--path_bounce_model',default = './models/ctb_regr_bounce.cbm', type=str, help='path to pretrained model for bounce detection')
-    parser.add_argument('--path_input_video', default= './test_video_hd/20250413-173704.mp4', type=str, help='path to input video')
-    parser.add_argument('--path_output_video', default= './res_hd/20250413-173704_res.mp4', type=str, help='path to output video')
+    parser.add_argument('--path_input_video', default= './test_video/test20250604_lqh.mp4', type=str, help='path to input video')
+    parser.add_argument('--path_output_video', default= './res_hd/test20250604_lqh.mp4', type=str, help='path to output video')
     args = parser.parse_args()
    
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
@@ -151,9 +151,10 @@ if __name__ == '__main__':
                     socre_board.display_scores(img_res)
                     img_concat = np.hstack((match_const.cal_frames[-1], img_res))
                     if match_const.show_video:
-                        cv2.imshow('res', img_concat)
+                        # cv2.imshow('res', img_concat)
                         # 无检出结果，不需要暂停
-                        cv2.waitKey(1)
+                        # cv2.waitKey(1)
+                        pass
                     if match_const.save_video:
                         output.write(img_concat)
                     match_const.cal_frames.pop(0) # 移除第一帧图片
@@ -368,9 +369,10 @@ if __name__ == '__main__':
                 img_concat = np.hstack((match_const.cal_frames[-1], img_res)) # 水平拼接原始图像和处理后的图像
                 # img_concat = cv2.resize(img_concat, [1280, 360]) # 对图像进行缩放
                 if match_const.show_video:
-                    cv2.imshow('res', img_concat)
+                    # cv2.imshow('res', img_concat)
                     # 根据video_debug判断视频是否会暂停
-                    cv2.waitKey(0) if match_const.video_debug else cv2.waitKey(1)
+                    # cv2.waitKey(0) if match_const.video_debug else cv2.waitKey(1)
+                    pass
                 if match_const.save_video:               
                     output.write(img_concat)
                 match_const.cal_frames.pop(0) # 移除第一帧图片
@@ -409,9 +411,10 @@ if __name__ == '__main__':
                 #这里也是虚拟了一个计分牌，
                 final_frame = np.zeros((480, 640, 3), dtype=np.uint8)
                 socre_board.display_scores(final_frame)
-                cv2.imshow('res', final_frame)
+                # cv2.imshow('res', final_frame)
                 # 这个记分牌就等用户按键后再结束
-                cv2.waitKey(0)
+                # cv2.waitKey(0)
+                pass
             break  
         # 按下 'q' 键退出
         if cv2.waitKey(1) & 0xFF == ord('q'):

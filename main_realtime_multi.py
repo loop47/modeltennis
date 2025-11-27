@@ -38,8 +38,8 @@ if __name__ == '__main__':
     # parser.add_argument('--path_court_model', default = './models/model_tennis_court_det.pt',type=str, help='path to pretrained model for court detection')
     parser.add_argument('--path_court_model', default = './models/model_tennis_court_det_0413.pt',type=str, help='path to pretrained model for court detection')
     parser.add_argument('--path_bounce_model',default = './models/ctb_regr_bounce.cbm', type=str, help='path to pretrained model for bounce detection')
-    parser.add_argument('--path_input_video', default= './test_video_hd/14_17-24_17.mp4', type=str, help='path to input video')
-    parser.add_argument('--path_output_video', default= './res_hd/14_17-24_17.mp4', type=str, help='path to output video')
+    parser.add_argument('--path_input_video', default= './test_video_hd/04_17-06_17.mp4', type=str, help='path to input video')
+    parser.add_argument('--path_output_video', default= './res_hd/04_17-06_17.mp4', type=str, help='path to output video')
     args = parser.parse_args()
    
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
